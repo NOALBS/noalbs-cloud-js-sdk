@@ -53,6 +53,38 @@ processes sharing one token file are not coordinated; give each its own sign-in.
 When the user has to authorize again (the grant was revoked, or the refresh token expired after 90
 days without use), `getAccessToken()` throws `NoalbsSignedOutError` and `onSignedOut` is called.
 
+## Call the API
+
+`NoalbsClient` takes the paths from the [API reference](https://docs.noalbs.com/developers/api/)
+and checks parameters, request bodies and responses against the OpenAPI spec.
+
+```ts
+import { NoalbsApiError, NoalbsClient } from "@noalbs/cloud-sdk";
+
+const api = new NoalbsClient({ session });
+const { workspace_id } = await session.grant();
+
+const switchers = await api.get("/workspaces/{workspace_id}/switchers", {
+  path: { workspace_id },
+});
+
+try {
+  await api.post("/workspaces/{workspace_id}/switchers/{switcher_id}/obs/scene", {
+    path: { workspace_id, switcher_id: switchers[0].id },
+    body: { scene_uuid },
+  });
+} catch (error) {
+  if (error instanceof NoalbsApiError && error.code === "insufficient_scope") {
+    // Ask the user to authorize again with `switchers:control`.
+  }
+}
+```
+
+The client sends the access token, refreshes it once when the API answers `401`, and waits for
+`Retry-After` when rate limited (twice by default, then it throws). Other error responses throw
+`NoalbsApiError` with the API's `status`, `code` and `message`. The schema types are exported as
+`Schemas`, e.g. `Schemas["SwitcherSummaryDto"]`.
+
 ## Development
 
 ```sh
@@ -60,4 +92,5 @@ pnpm install
 pnpm typecheck
 pnpm test
 pnpm build
+pnpm gen   # regenerate src/generated/api.ts from the live OpenAPI spec
 ```

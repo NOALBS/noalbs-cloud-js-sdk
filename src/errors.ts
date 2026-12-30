@@ -19,6 +19,22 @@ export class NoalbsOAuthError extends Error {
  * The user has to authorize the app again: there are no stored tokens, or the
  * refresh token was revoked, expired or rejected.
  */
+/** An error response from the public API (`/api/v1`). */
+export class NoalbsApiError extends Error {
+  override name = "NoalbsApiError";
+
+  constructor(
+    readonly status: number,
+    /** Stable, machine-readable code, e.g. `insufficient_scope` or `switcher_not_in_grant`. */
+    readonly code: string,
+    message: string,
+    /** Seconds to wait before retrying, from `Retry-After`. */
+    readonly retryAfter?: number,
+  ) {
+    super(message);
+  }
+}
+
 export class NoalbsSignedOutError extends Error {
   override name = "NoalbsSignedOutError";
 

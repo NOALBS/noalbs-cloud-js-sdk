@@ -1,6 +1,8 @@
 import { NoalbsApiError, retryAfterSeconds } from "./errors.js";
 import type { components, paths } from "./generated/api.js";
+import { openFeed, type AudioEvent, type Feed, type FeedOptions, type LiveEvent } from "./live.js";
 import { DEFAULT_BASE_URL } from "./oauth.js";
+import { sleep } from "./util.js";
 
 /** The request and response shapes of the API, by schema name. */
 export type Schemas = components["schemas"];
@@ -113,6 +115,20 @@ export class NoalbsClient {
   }
 
   /**
+   * Opens a switcher's live feed (`switchers:read`): status, BELABOX and Moblin state, per-second
+   * stats and activity. It stays open and reconnects by itself until `close()` is called or
+   * access is gone.
+   */
+  live(ids: SwitcherIds, options: FeedOptions<LiveEvent>): Feed {
+    return openFeed(this, `${switcherPath(ids)}/live`, "live", options);
+  }
+
+  /** Opens a switcher's live OBS audio feed (`switchers:read`): levels, mute and volume. */
+  audio(ids: SwitcherIds, options: FeedOptions<AudioEvent>): Feed {
+    return openFeed(this, `${switcherPath(ids)}/obs/audio/live`, "audio", options);
+  }
+
+  /**
    * Sends an authorized request to a path under `/api/v1` and returns the raw response. A `401`
    * is retried once with a refreshed token. Throws `NoalbsApiError` for any other error status.
    */
@@ -158,6 +174,15 @@ export class NoalbsClient {
   }
 }
 
+export interface SwitcherIds {
+  workspace_id: string;
+  switcher_id: string;
+}
+
+function switcherPath(ids: SwitcherIds): string {
+  return buildPath("/workspaces/{workspace_id}/switchers/{switcher_id}", { ...ids }, undefined);
+}
+
 function buildPath(
   template: string,
   params: Record<string, string | number>,
@@ -186,19 +211,4 @@ async function apiError(response: Response): Promise<NoalbsApiError> {
     // Not a JSON error body, e.g. from a proxy.
   }
   return new NoalbsApiError(response.status, code, message, retryAfterSeconds(response));
-}
-
-export function sleep(ms: number, signal?: AbortSignal | null): Promise<void> {
-  return new Promise((resolve, reject) => {
-    if (signal?.aborted) return reject(signal.reason);
-    const onAbort = () => {
-      clearTimeout(timer);
-      reject(signal?.reason);
-    };
-    const timer = setTimeout(() => {
-      signal?.removeEventListener("abort", onAbort);
-      resolve();
-    }, ms);
-    signal?.addEventListener("abort", onAbort, { once: true });
-  });
 }

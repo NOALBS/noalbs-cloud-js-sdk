@@ -1,0 +1,27 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>NOALBS Cloud status page</title>
+    <style>
+      body { font: 16px/1.5 system-ui, sans-serif; max-width: 40rem; margin: 3rem auto; padding: 0 1rem; }
+      header { display: flex; justify-content: space-between; align-items: center; }
+      article { border: 1px solid #8884; border-radius: 0.5rem; padding: 1rem; margin: 1rem 0; }
+      article h2 { margin: 0 0 0.5rem; font-size: 1.1rem; }
+      dl { display: grid; grid-template-columns: max-content 1fr; gap: 0.25rem 1rem; margin: 0; }
+      dt { opacity: 0.7; }
+      dd { margin: 0; }
+      .error { color: #c33; }
+    </style>
+  </head>
+  <body>
+    <header>
+      <h1>Status page</h1>
+      <button id="auth" hidden></button>
+    </header>
+    <p id="message"></p>
+    <main id="switchers"></main>
+    <script type="module" src="/src/main.ts"></script>
+  </body>
+</html>

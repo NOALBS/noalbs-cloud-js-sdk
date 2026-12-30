@@ -8,6 +8,9 @@ Node 20+ and has no runtime dependencies.
 See the [developer docs](https://docs.noalbs.com/developers/overview/) for how to register an app,
 the scopes, and the API reference.
 
+Runnable apps are in [`examples/`](examples): a browser status page, a command-line tool and a
+server-side web app.
+
 ## Sign in
 
 NOALBS Cloud uses the OAuth2 authorization code flow with PKCE. Register a **public** app for

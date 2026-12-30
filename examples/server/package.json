@@ -1,0 +1,11 @@
+{
+  "name": "example-server",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "start": "node server.mjs"
+  },
+  "dependencies": {
+    "@noalbs/cloud-sdk": "workspace:*"
+  }
+}

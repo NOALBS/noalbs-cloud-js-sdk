@@ -1,7 +1,8 @@
 name: Release
 
 # Pushing a tag like v0.1.0 stages that version on npm. It goes live only after a maintainer
-# approves it on npmjs.com (Staged Packages), so NPM_TOKEN can be a stage-only token.
+# approves it on npmjs.com (Staged Packages). npm trusts this workflow through OIDC (trusted
+# publishing), so there is no npm token, and the version gets a provenance statement.
 on:
   push:
     tags:
@@ -9,6 +10,7 @@ on:
 
 permissions:
   contents: read
+  id-token: write
 
 jobs:
   stage:
@@ -20,7 +22,8 @@ jobs:
       - uses: actions/setup-node@v5
         with:
           node-version: 24
-          cache: pnpm
+          # No dependency cache in release builds.
+          package-manager-cache: false
           registry-url: https://registry.npmjs.org
       - name: Check that the tag matches package.json
         run: test "$GITHUB_REF_NAME" = "v$(node -p "require('./package.json').version")"
@@ -31,5 +34,3 @@ jobs:
       # Staged publishing needs npm 11.15 or later.
       - run: npm install --global npm@11
       - run: npm stage publish
-        env:
-          NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}

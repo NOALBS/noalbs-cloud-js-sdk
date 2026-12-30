@@ -143,5 +143,5 @@ pnpm gen   # regenerate src/generated/api.ts from the live OpenAPI spec
 3. The Release workflow builds, tests and stages the version on npm.
 4. Approve it on npmjs.com under **Staged Packages**. It is not public before that.
 
-The workflow uses the repository secret `NPM_TOKEN`, a granular npm token with stage-only
-access to the `@noalbs` scope.
+The workflow needs no npm token: the package's trusted publisher on npmjs.com is this repository's
+`release.yml`, which may only stage. Versions released this way carry a provenance statement.

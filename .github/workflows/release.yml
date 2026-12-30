@@ -59,4 +59,4 @@ jobs:
         with:
           name: package
           path: pack
-      - run: npm stage publish pack/*.tgz
+      - run: npm stage publish ./pack/*.tgz

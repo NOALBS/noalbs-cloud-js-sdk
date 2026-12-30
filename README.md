@@ -1,2 +1,63 @@
-# noalbs-cloud-js-sdk
-TypeScript SDK and example apps for the NOALBS Cloud OAuth2 API
+# NOALBS Cloud JavaScript SDK
+
+TypeScript SDK for the [NOALBS Cloud](https://noalbs.com) OAuth2 API. It runs in browsers and
+Node 20+ and has no runtime dependencies.
+
+> Not published to npm yet. The API may still change.
+
+See the [developer docs](https://docs.noalbs.com/developers/overview/) for how to register an app,
+the scopes, and the API reference.
+
+## Sign in
+
+NOALBS Cloud uses the OAuth2 authorization code flow with PKCE. Register a **public** app for
+browser, desktop and CLI apps, and a **confidential** app only when the tokens stay on your server.
+
+```ts
+import { OAuthClient, Session, webStorageStore } from "@noalbs/cloud-sdk";
+
+const oauth = new OAuthClient({
+  clientId: "noalbs_app_...",
+  redirectUri: `${location.origin}/callback`,
+});
+const session = new Session(oauth, { store: webStorageStore(localStorage) });
+
+// 1. Send the user to NOALBS Cloud.
+const request = await oauth.createAuthorizationUrl({ scopes: ["switchers:read"] });
+sessionStorage.setItem("noalbs.pending", JSON.stringify(request));
+location.assign(request.url);
+
+// 2. On the callback page, finish the sign-in.
+const pending = JSON.parse(sessionStorage.getItem("noalbs.pending")!);
+const code = oauth.parseCallback(location.href, pending.state);
+await session.signIn({ code, codeVerifier: pending.codeVerifier });
+
+// 3. Use the grant.
+const grant = await session.grant(); // workspace_id, switcher_ids, scopes
+const accessToken = await session.getAccessToken(); // refreshed when needed
+```
+
+A confidential app passes `clientSecret` as well. Never put a client secret in a browser, desktop
+or CLI app.
+
+### Tokens
+
+`Session` stores the tokens in a `TokenStore` and refreshes the access token shortly before it
+expires. Built in are `memoryStore()` and `webStorageStore(storage)`; implement `get` and `set`
+yourself for a database or a file.
+
+For a public app every refresh returns a new refresh token, and using an old one again revokes the
+grant. `Session` therefore runs one refresh at a time, also across browser tabs. Two separate
+processes sharing one token file are not coordinated; give each its own sign-in.
+
+When the user has to authorize again (the grant was revoked, or the refresh token expired after 90
+days without use), `getAccessToken()` throws `NoalbsSignedOutError` and `onSignedOut` is called.
+
+## Development
+
+```sh
+pnpm install
+pnpm typecheck
+pnpm test
+pnpm build
+```

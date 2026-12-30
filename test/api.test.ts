@@ -44,6 +44,48 @@ describe("NoalbsClient", () => {
     });
   });
 
+  it("returns only the saved switcher settings from each update", async () => {
+    const triggers = { low: 1000, offline: 500 } satisfies Schemas["TriggersDto"];
+    const scenes = { live: "5b851f33-83ed-43a5-9c3d-3029afbd12ef" } satisfies Schemas["ScenesDto"];
+    const behaviour = {
+      announce_raid: false,
+      auto_stop_on_raid: false,
+      auto_switch_notification: false,
+      bitrate_switcher_enabled: true,
+      dashboard_switch_notification: false,
+      instantly_switch_on_recover: false,
+      only_switch_when_streaming: true,
+      record_while_streaming: false,
+      recording_scene_ids: [],
+      retry_attempts: 3,
+      switch_to_live: true,
+      switch_to_offline_on_raid: false,
+      switch_to_starting: false,
+    } satisfies Schemas["BehaviourDto"];
+    const { api } = setup([() => json(200, triggers), () => json(200, scenes), () => json(200, behaviour)]);
+
+    const savedTriggers = await api.put("/workspaces/{workspace_id}/switchers/{switcher_id}/triggers", {
+      path: ids,
+      body: triggers,
+    });
+    expectTypeOf(savedTriggers).toEqualTypeOf<Schemas["TriggersDto"]>();
+    expect(savedTriggers).toEqual(triggers);
+
+    const savedScenes = await api.put("/workspaces/{workspace_id}/switchers/{switcher_id}/scenes", {
+      path: ids,
+      body: scenes,
+    });
+    expectTypeOf(savedScenes).toEqualTypeOf<Schemas["ScenesDto"]>();
+    expect(savedScenes).toEqual(scenes);
+
+    const savedBehaviour = await api.put("/workspaces/{workspace_id}/switchers/{switcher_id}/behaviour", {
+      path: ids,
+      body: behaviour,
+    });
+    expectTypeOf(savedBehaviour).toEqualTypeOf<Schemas["BehaviourDto"]>();
+    expect(savedBehaviour).toEqual(behaviour);
+  });
+
   it("encodes path parameters, the query and the JSON body", async () => {
     const { api, calls } = setup([() => json(200, []), () => new Response(null, { status: 204 })]);
     await api.get("/workspaces/{workspace_id}/switchers/{switcher_id}/events", {

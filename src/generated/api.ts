@@ -4069,7 +4069,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["SwitcherDto"];
+                    "application/json": components["schemas"]["BehaviourDto"];
                 };
             };
             400: {
@@ -9817,7 +9817,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["SwitcherDto"];
+                    "application/json": components["schemas"]["ScenesDto"];
                 };
             };
             /** @description Unauthorized: the access token is missing, invalid, or expired. See the `WWW-Authenticate: Bearer` challenge. */
@@ -11721,7 +11721,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["SwitcherDto"];
+                    "application/json": components["schemas"]["TriggersDto"];
                 };
             };
             400: {

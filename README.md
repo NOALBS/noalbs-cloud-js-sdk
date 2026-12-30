@@ -3,7 +3,11 @@
 TypeScript SDK for the [NOALBS Cloud](https://noalbs.com) OAuth2 API. It runs in browsers and
 Node 20+ and has no runtime dependencies.
 
-> Not published to npm yet. The API may still change.
+```sh
+npm install @noalbs/cloud-sdk
+```
+
+> Version 0.x: the API may still change.
 
 See the [developer docs](https://docs.noalbs.com/developers/overview/) for how to register an app,
 the scopes, and the API reference.
@@ -131,3 +135,13 @@ pnpm test
 pnpm build
 pnpm gen   # regenerate src/generated/api.ts from the live OpenAPI spec
 ```
+
+## Releasing
+
+1. Set the new `version` in `package.json` and merge that to `main`.
+2. Tag the commit and push the tag: `git tag v0.2.0 && git push origin v0.2.0`.
+3. The Release workflow builds, tests and stages the version on npm.
+4. Approve it on npmjs.com under **Staged Packages**. It is not public before that.
+
+The workflow uses the repository secret `NPM_TOKEN`, a granular npm token with stage-only
+access to the `@noalbs` scope.

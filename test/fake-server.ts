@@ -6,6 +6,7 @@ export class FakeServer {
   refreshDelayMs = 0;
   refreshCalls = 0;
   revoked = false;
+  readonly revokedTokens: string[] = [];
   readonly requests: { url: URL; init: RequestInit }[] = [];
   #counter = 0;
   #code: { code: string; challenge: string; redirectUri: string } | undefined;
@@ -16,6 +17,10 @@ export class FakeServer {
   issueCode(challenge: string, redirectUri: string): string {
     this.#code = { code: `noalbs_ac_${++this.#counter}`, challenge, redirectUri };
     return this.#code.code;
+  }
+
+  get refreshToken(): string | undefined {
+    return this.#refreshToken;
   }
 
   expireAccessTokens(): void {
@@ -49,6 +54,7 @@ export class FakeServer {
     }
 
     if (url.pathname === "/api/oauth/revoke") {
+      this.revokedTokens.push(body.get("token") ?? "");
       if (body.get("token") === this.#refreshToken) this.#revokeAll();
       return new Response(null, { status: 200 });
     }
@@ -73,16 +79,22 @@ export class FakeServer {
 
     if (body.get("grant_type") === "refresh_token") {
       this.refreshCalls++;
-      if (this.refreshDelayMs) await new Promise((r) => setTimeout(r, this.refreshDelayMs));
       const presented = body.get("refresh_token") ?? "";
       if (this.#usedRefreshTokens.has(presented)) this.#revokeAll();
       if (this.revoked || presented !== this.#refreshToken) {
         return oauthError(400, "invalid_grant", "Invalid, expired or revoked grant credentials");
       }
-      if (this.clientSecret !== undefined) return json(200, this.#access());
-      this.#usedRefreshTokens.add(presented);
-      this.#refreshToken = `noalbs_rt_${++this.#counter}`;
-      return json(200, { ...this.#access(), refresh_token: this.#refreshToken });
+      let response: Response;
+      if (this.clientSecret !== undefined) {
+        response = json(200, this.#access());
+      } else {
+        this.#usedRefreshTokens.add(presented);
+        this.#refreshToken = `noalbs_rt_${++this.#counter}`;
+        response = json(200, { ...this.#access(), refresh_token: this.#refreshToken });
+      }
+      // The server has already rotated the token; only the response is late.
+      if (this.refreshDelayMs) await new Promise((r) => setTimeout(r, this.refreshDelayMs));
+      return response;
     }
     return oauthError(400, "unsupported_grant_type");
   };

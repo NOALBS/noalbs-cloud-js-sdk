@@ -61,6 +61,9 @@ export class Session {
   readonly #refreshSkewMs: number;
   readonly #onSignedOut: (() => void) | undefined;
   #refreshing: Promise<TokenSet> | undefined;
+  #queue: Promise<unknown> = Promise.resolve();
+  #signOuts = 0;
+  #unsavedRefreshToken: string | undefined;
 
   constructor(oauth: OAuthClient, options: SessionOptions = {}) {
     this.oauth = oauth;
@@ -107,11 +110,19 @@ export class Session {
     return this.oauth.validate(await this.getAccessToken());
   }
 
-  /** Revokes the grant's tokens and forgets them. */
+  /**
+   * Revokes the grant's tokens and forgets them. Waits for a refresh that is
+   * already running, so its rotated refresh token is the one revoked.
+   */
   async signOut(): Promise<void> {
-    const tokens = await this.store.get();
-    await this.store.set(null);
-    if (tokens) await this.oauth.revoke(tokens.refreshToken);
+    this.#signOuts++;
+    await this.#exclusive(async () => {
+      const tokens = await this.store.get();
+      const refreshToken = this.#unsavedRefreshToken ?? tokens?.refreshToken;
+      this.#unsavedRefreshToken = undefined;
+      await this.store.set(null);
+      if (refreshToken) await this.oauth.revoke(refreshToken);
+    });
   }
 
   #needsRefresh(tokens: TokenSet, rejected: string | undefined): boolean {
@@ -121,13 +132,20 @@ export class Session {
   }
 
   async #refresh(rejected: string | undefined): Promise<TokenSet> {
-    return withLock(`noalbs.refresh.${this.oauth.clientId}`, async () => {
+    const signOuts = this.#signOuts;
+    return this.#exclusive(async () => {
+      if (this.#signOuts !== signOuts) throw new NoalbsSignedOutError();
       // Another tab or process may have refreshed while we waited for the lock.
       const tokens = await this.store.get();
       if (!tokens) throw new NoalbsSignedOutError();
       if (!this.#needsRefresh(tokens, rejected)) return tokens;
       try {
         const next = await this.oauth.refresh(tokens.refreshToken);
+        if (this.#signOuts !== signOuts) {
+          // signOut() runs next and revokes this rotated token instead of the stale stored one.
+          this.#unsavedRefreshToken = next.refreshToken;
+          throw new NoalbsSignedOutError();
+        }
         await this.store.set(next);
         return next;
       } catch (error) {
@@ -139,6 +157,15 @@ export class Session {
         throw error;
       }
     });
+  }
+
+  /** Runs refreshes and sign-outs one at a time, in this instance and across tabs. */
+  #exclusive<T>(callback: () => Promise<T>): Promise<T> {
+    const run = this.#queue.then(() =>
+      withLock(`noalbs.refresh.${this.oauth.clientId}`, callback),
+    );
+    this.#queue = run.catch(() => undefined);
+    return run;
   }
 }
 

@@ -85,6 +85,40 @@ The client sends the access token, refreshes it once when the API answers `401`,
 `NoalbsApiError` with the API's `status`, `code` and `message`. The schema types are exported as
 `Schemas`, e.g. `Schemas["SwitcherSummaryDto"]`.
 
+## Live feed
+
+The live endpoints are server-sent events, but the browser's `EventSource` cannot send an access
+token, so the SDK reads them with `fetch`.
+
+```ts
+const feed = api.live(
+  { workspace_id, switcher_id },
+  {
+    onEvent(event) {
+      if (event.type === "status") render(event.data); // SwitcherStatus | null
+      if (event.type === "stats") plot(event.data.servers); // once a second
+    },
+    onStateChange(state) {
+      // "open", "reconnecting" or "closed"
+    },
+    onClose(error) {
+      if (error instanceof NoalbsSignedOutError) showSignIn();
+    },
+  },
+);
+
+feed.close();
+```
+
+`api.live` sends `status`, `belabox`, `moblin`, `stats` and `event`; `api.audio` sends `audio`
+(levels, mute and volume). Both need `switchers:read`.
+
+A feed stays open after its access token expires. When the connection drops, the SDK reconnects
+with backoff, refreshes the token when the API asks for it, and skips the stats samples the server
+replays on connect. It stops, and calls `onClose` with the reason, when the user has to authorize
+again (`NoalbsSignedOutError`) or the grant no longer covers the switcher (`NoalbsApiError` with
+status `403` or `404`).
+
 ## Development
 
 ```sh

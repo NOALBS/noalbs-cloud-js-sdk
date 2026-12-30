@@ -6,7 +6,9 @@ export {
   type RequestOptions,
   type ResponseOf,
   type Schemas,
+  type SwitcherIds,
 } from "./api.js";
+export type { AudioEvent, Feed, FeedOptions, FeedState, LiveEvent } from "./live.js";
 export { NoalbsApiError, NoalbsOAuthError, NoalbsSignedOutError } from "./errors.js";
 export {
   DEFAULT_BASE_URL,

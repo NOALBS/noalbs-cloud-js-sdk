@@ -187,6 +187,42 @@ describe("Session", () => {
     expect(await session.isSignedIn()).toBe(false);
   });
 
+  it("revokes the rotated token when signing out during a refresh", async () => {
+    const { server, oauth } = setup();
+    const store = memoryStore();
+    const session = new Session(oauth, { store });
+    const first = await signIn(server, oauth, session);
+    server.refreshDelayMs = 100;
+
+    const refreshing = session.getAccessToken({ rejected: first.accessToken });
+    await vi.waitFor(() => expect(server.refreshCalls).toBe(1), { interval: 1 });
+    const rotated = server.refreshToken;
+    expect(rotated).not.toBe(first.refreshToken);
+
+    await session.signOut();
+    await expect(refreshing).rejects.toBeInstanceOf(NoalbsSignedOutError);
+    expect(await store.get()).toBeNull();
+    expect(server.revokedTokens).toEqual([rotated]);
+    expect(server.revoked).toBe(true);
+    await expect(session.getAccessToken()).rejects.toBeInstanceOf(NoalbsSignedOutError);
+  });
+
+  it("does not refresh after a sign-out has started", async () => {
+    const { server, oauth } = setup();
+    const store = memoryStore();
+    const session = new Session(oauth, { store });
+    const first = await signIn(server, oauth, session);
+
+    const signingOut = session.signOut();
+    await expect(session.getAccessToken({ rejected: first.accessToken })).rejects.toBeInstanceOf(
+      NoalbsSignedOutError,
+    );
+    await signingOut;
+    expect(server.refreshCalls).toBe(0);
+    expect(server.revokedTokens).toEqual([first.refreshToken]);
+    expect(await store.get()).toBeNull();
+  });
+
   it("persists tokens in web storage", async () => {
     const items = new Map<string, string>();
     const storage = {
